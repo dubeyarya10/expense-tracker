@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Expense Tracker</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css"/>
+  <style>
+    /* ── Reset & base ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #f4f5f7;
+      color: #1a1a1a;
+      min-height: 100vh;
+      padding: 2rem 1rem;
+    }
+
+    /* ── Layout ── */
+    .app { max-width: 760px; margin: 0 auto; }
+
+    /* ── Header ── */
+    .header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 1.5rem;
+    }
+    .header h1 { font-size: 22px; font-weight: 600; }
+    .header span { font-size: 13px; color: #666; }
+
+    /* ── Balance cards ── */
+    .balance-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 1.5rem; }
+    .metric { background: #fff; border-radius: 10px; padding: 14px 16px; border: 1px solid #e5e7eb; }
+    .metric .label { font-size: 12px; color: #888; margin-bottom: 4px; display: flex; align-items: center; gap: 5px; }
+    .metric .value { font-size: 20px; font-weight: 600; color: #1a1a1a; }
+    .metric.income .value { color: #1D9E75; }
+    .metric.expense .value { color: #D85A30; }
+
+    /* ── Two-column grid ── */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem; }
+    @media (max-width: 540px) { .grid-2 { grid-template-columns: 1fr; } .balance-row { grid-template-columns: 1fr; } }
+
+    /* ── Card ── */
+    .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 1rem 1.25rem; }
+    .card h3 { font-size: 13px; font-weight: 600; color: #888; margin-bottom: 1rem; text-transform: uppercase; letter-spacing: 0.04em; }
+
+    /* ── Add-transaction form ── */
+    .type-toggle { display: flex; gap: 6px; margin-bottom: 10px; }
+    .type-btn {
+      flex: 1; padding: 7px; border-radius: 8px;
+      border: 1px solid #d1d5db; background: #f9fafb;
+      font-size: 13px; cursor: pointer; color: #555;
+      transition: all 0.15s;
+    }
+    .type-btn.active-income  { background: #E1F5EE; color: #0F6E56; border-color: #1D9E75; }
+    .type-btn.active-expense { background: #FAECE7; color: #993C1D; border-color: #D85A30; }
+
+    .form-row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+    .form-row label { font-size: 12px; color: #888; }
+    .form-row input,
+    .form-row select {
+      width: 100%; padding: 7px 10px; font-size: 14px;
+      border: 1px solid #d1d5db; border-radius: 8px;
+      background: #f9fafb; color: #1a1a1a;
+      outline: none; transition: border-color 0.15s;
+    }
+    .form-row input:focus, .form-row select:focus { border-color: #6366f1; background: #fff; }
+
+    .add-btn {
+      width: 100%; padding: 9px; margin-top: 4px;
+      background: #1a1a1a; color: #fff;
+      border: none; border-radius: 8px;
+      font-size: 14px; font-weight: 500; cursor: pointer;
+      transition: background 0.15s;
+    }
+    .add-btn:hover { background: #333; }
+
+    /* ── Pie chart ── */
+    .chart-wrap { position: relative; width: 100%; height: 200px; }
+    .legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .legend-item { display: flex; align-items: center; gap: 5px; font-size: 12px; color: #666; }
+    .legend-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+
+    /* ── Budget bars ── */
+    .budget-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .budget-label { font-size: 13px; color: #1a1a1a; width: 110px; flex-shrink: 0; }
+    .budget-bar-wrap { flex: 1; height: 8px; background: #f0f0f0; border-radius: 4px; overflow: hidden; }
+    .budget-bar { height: 100%; border-radius: 4px; transition: width 0.4s ease; }
+    .budget-pct { font-size: 12px; color: #888; width: 36px; text-align: right; flex-shrink: 0; }
+
+    /* ── Monthly summary ── */
+    .section-title { font-size: 15px; font-weight: 600; color: #1a1a1a; margin-bottom: 10px; }
+    .monthly-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 1.5rem; }
+    @media (max-width: 540px) { .monthly-grid { grid-template-columns: repeat(3, 1fr); } }
+    .month-card { background: #fff; border-radius: 10px; border: 1px solid #e5e7eb; padding: 10px 12px; }
+    .month-card .m-label { font-size: 11px; color: #888; margin-bottom: 3px; }
+    .month-card .m-val   { font-size: 15px; font-weight: 600; }
+    .month-card .m-sub   { font-size: 10px; color: #aaa; margin-top: 3px; }
+
+    /* ── Transaction list ── */
+    .txn-list { max-height: 280px; overflow-y: auto; }
+    .txn-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 0; border-bottom: 1px solid #f0f0f0;
+    }
+    .txn-item:last-child { border-bottom: none; }
+    .txn-icon {
+      width: 34px; height: 34px; border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; flex-shrink: 0;
+    }
+    .txn-info { flex: 1; min-width: 0; }
+    .txn-name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .txn-cat  { font-size: 11px; color: #999; }
+    .txn-amt  { font-size: 13px; font-weight: 600; flex-shrink: 0; }
+    .txn-del  { background: none; border: none; cursor: pointer; color: #bbb; font-size: 14px; padding: 2px; }
+    .txn-del:hover { color: #D85A30; }
+
+    .empty { font-size: 13px; color: #aaa; text-align: center; padding: 2rem 0; }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Header -->
+  <div class="header">
+    <h1><i class="ti ti-wallet"></i> Expense Tracker</h1>
+    <span id="month-label"></span>
+  </div>
+
+  <!-- Balance Summary -->
+  <div class="balance-row">
+    <div class="metric">
+      <div class="label"><i class="ti ti-scale" style="font-size:14px"></i> Net Balance</div>
+      <div class="value" id="balance">₹0</div>
+    </div>
+    <div class="metric income">
+      <div class="label"><i class="ti ti-arrow-down-circle" style="font-size:14px"></i> Income</div>
+      <div class="value" id="total-income">₹0</div>
+    </div>
+    <div class="metric expense">
+      <div class="label"><i class="ti ti-arrow-up-circle" style="font-size:14px"></i> Expenses</div>
+      <div class="value" id="total-expense">₹0</div>
+    </div>
+  </div>
+
+  <!-- Add Transaction + Pie Chart -->
+  <div class="grid-2">
+
+    <!-- Form -->
+    <div class="card">
+      <h3>Add transaction</h3>
+      <div class="type-toggle">
+        <button class="type-btn active-income" id="btn-income"  onclick="setType('income')">
+          <i class="ti ti-plus"></i> Income
+        </button>
+        <button class="type-btn" id="btn-expense" onclick="setType('expense')">
+          <i class="ti ti-minus"></i> Expense
+        </button>
+      </div>
+      <div class="form-row">
+        <label>Description</label>
+        <input type="text" id="txn-desc" placeholder="e.g. Groceries" maxlength="40" />
+      </div>
+      <div class="form-row">
+        <label>Amount (₹)</label>
+        <input type="number" id="txn-amount" placeholder="0" min="0" step="1" />
+      </div>
+      <div class="form-row">
+        <label>Category</label>
+        <select id="txn-cat">
+          <option value="Food">🍔 Food</option>
+          <option value="Transport">🚗 Transport</option>
+          <option value="Shopping">🛍️ Shopping</option>
+          <option value="Health">💊 Health</option>
+          <option value="Entertainment">🎬 Entertainment</option>
+          <option value="Bills">💡 Bills</option>
+          <option value="Salary">💼 Salary</option>
+          <option value="Other">📦 Other</option>
+        </select>
+      </div>
+      <button class="add-btn" onclick="addTransaction()">
+        <i class="ti ti-circle-plus"></i> Add Transaction
+      </button>
+    </div>
+
+    <!-- Pie Chart -->
+    <div class="card">
+      <h3>Spending by category</h3>
+      <div class="chart-wrap">
+        <canvas id="pieChart" role="img" aria-label="Pie chart of expenses by category">No expense data yet.</canvas>
+      </div>
+      <div class="legend" id="pie-legend"></div>
+    </div>
+
+  </div>
+
+  <!-- Budget Tracker -->
+  <div class="card" style="margin-bottom: 1.5rem;">
+    <h3>Budget tracker (this month)</h3>
+    <div id="budget-bars"></div>
+  </div>
+
+  <!-- Monthly Summary -->
+  <div class="section-title">Monthly summary</div>
+  <div class="monthly-grid" id="monthly-summary"></div>
+
+  <!-- Transaction List -->
+  <div class="card">
+    <h3>Recent transactions</h3>
+    <div class="txn-list" id="txn-list"></div>
+  </div>
+
+</div>
+
+<!-- Chart.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+
+  /* ─────────────────────────────────────────────
+     CONSTANTS
+  ───────────────────────────────────────────── */
+  const CAT_COLORS = {
+    Food: '#1D9E75', Transport: '#378ADD', Shopping: '#D4537E',
+    Health: '#E24B4A', Entertainment: '#7F77DD', Bills: '#BA7517',
+    Salary: '#639922', Other: '#888780'
+  };
+
+  const CAT_ICONS = {
+    Food:'🍔', Transport:'🚗', Shopping:'🛍️', Health:'💊',
+    Entertainment:'🎬', Bills:'💡', Salary:'💼', Other:'📦'
+  };
+
+  // Monthly budget limits per category (in ₹)
+  const BUDGETS = {
+    Food: 5000, Transport: 3000, Shopping: 4000,
+    Health: 2000, Entertainment: 2000, Bills: 3000
+  };
+
+
+  /* ─────────────────────────────────────────────
+     STATE
+  ───────────────────────────────────────────── */
+  let currentType = 'income';
+  let transactions = JSON.parse(localStorage.getItem('et_txns') || '[]');
+  let pieChart = null;
+
+
+  /* ─────────────────────────────────────────────
+     HELPERS
+  ───────────────────────────────────────────── */
+  function fmt(n) {
+    return '₹' + Math.round(n).toLocaleString('en-IN');
+  }
+
+
+  /* ─────────────────────────────────────────────
+     TOGGLE INCOME / EXPENSE
+  ───────────────────────────────────────────── */
+  function setType(t) {
+    currentType = t;
+    document.getElementById('btn-income').className  = 'type-btn' + (t === 'income'  ? ' active-income'  : '');
+    document.getElementById('btn-expense').className = 'type-btn' + (t === 'expense' ? ' active-expense' : '');
+    const catEl = document.getElementById('txn-cat');
+    [...catEl.options].forEach(o => o.selected = (o.value === (t === 'income' ? 'Salary' : 'Food')));
+  }
+
+
+  /* ─────────────────────────────────────────────
+     ADD TRANSACTION
+  ───────────────────────────────────────────── */
+  function addTransaction() {
+    const desc   = document.getElementById('txn-desc').value.trim();
+    const amount = parseFloat(document.getElementById('txn-amount').value);
+    const cat    = document.getElementById('txn-cat').value;
+
+    if (!desc || isNaN(amount) || amount <= 0) return;
+
+    transactions.unshift({
+      id:     Date.now(),
+      desc,
+      amount,
+      cat,
+      type:   currentType,
+      date:   new Date().toISOString()
+    });
+
+    save();
+    render();
+
+    document.getElementById('txn-desc').value   = '';
+    document.getElementById('txn-amount').value = '';
+  }
+
+
+  /* ─────────────────────────────────────────────
+     DELETE TRANSACTION
+  ───────────────────────────────────────────── */
+  function deleteTransaction(id) {
+    transactions = transactions.filter(t => t.id !== id);
+    save();
+    render();
+  }
+
+
+  /* ─────────────────────────────────────────────
+     PERSIST
+  ───────────────────────────────────────────── */
+  function save() {
+    try { localStorage.setItem('et_txns', JSON.stringify(transactions)); } catch(e) {}
+  }
+
+
+  /* ─────────────────────────────────────────────
+     MAIN RENDER
+  ───────────────────────────────────────────── */
+  function render() {
+    const now = new Date();
+    document.getElementById('month-label').textContent =
+      now.toLocaleString('default', { month: 'long', year: 'numeric' });
+
+    // Filter transactions to the current month
+    const monthTxns = transactions.filter(t => {
+      const d = new Date(t.date);
+      return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+    });
+
+    // Totals
+    const totalIncome  = monthTxns.filter(t => t.type === 'income' ).reduce((s, t) => s + t.amount, 0);
+    const totalExpense = monthTxns.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+    const balance      = totalIncome - totalExpense;
+
+    document.getElementById('total-income').textContent  = fmt(totalIncome);
+    document.getElementById('total-expense').textContent = fmt(totalExpense);
+    const balEl = document.getElementById('balance');
+    balEl.textContent  = fmt(balance);
+    balEl.style.color  = balance >= 0 ? '#1D9E75' : '#D85A30';
+
+    renderPie(monthTxns);
+    renderBudget(monthTxns);
+    renderMonthly();
+    renderTransactions();
+  }
+
+
+  /* ─────────────────────────────────────────────
+     PIE CHART
+  ───────────────────────────────────────────── */
+  function renderPie(monthTxns) {
+    const expenses = monthTxns.filter(t => t.type === 'expense');
+
+    // Aggregate by category
+    const catTotals = {};
+    expenses.forEach(t => { catTotals[t.cat] = (catTotals[t.cat] || 0) + t.amount; });
+
+    const cats   = Object.keys(catTotals);
+    const vals   = cats.map(c => catTotals[c]);
+    const colors = cats.map(c => CAT_COLORS[c] || '#888780');
+
+    // Destroy previous chart instance
+    if (pieChart) { pieChart.destroy(); pieChart = null; }
+    if (cats.length === 0) { document.getElementById('pie-legend').innerHTML = ''; return; }
+
+    pieChart = new Chart(document.getElementById('pieChart'), {
+      type: 'doughnut',
+      data: {
+        labels: cats,
+        datasets: [{
+          data:            vals,
+          backgroundColor: colors,
+          borderWidth:     2,
+          borderColor:     '#fff',
+          hoverOffset:     4
+        }]
+      },
+      options: {
+        responsive:          true,
+        maintainAspectRatio: false,
+        cutout:              '60%',
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: ctx => ' ' + fmt(ctx.raw) } }
+        }
+      }
+    });
+
+    // Custom legend with percentages
+    const total = vals.reduce((a, b) => a + b, 0);
+    document.getElementById('pie-legend').innerHTML = cats.map((c, i) =>
+      `<span class="legend-item">
+        <span class="legend-dot" style="background:${colors[i]}"></span>
+        ${c} ${Math.round(vals[i] / total * 100)}%
+      </span>`
+    ).join('');
+  }
+
+
+  /* ─────────────────────────────────────────────
+     BUDGET BARS
+  ───────────────────────────────────────────── */
+  function renderBudget(monthTxns) {
+    const expenses = monthTxns.filter(t => t.type === 'expense');
+    const catTotals = {};
+    expenses.forEach(t => { catTotals[t.cat] = (catTotals[t.cat] || 0) + t.amount; });
+
+    const html = Object.entries(BUDGETS).map(([cat, budget]) => {
+      const spent = catTotals[cat] || 0;
+      const pct   = Math.min(100, Math.round(spent / budget * 100));
+      const color = pct >= 90 ? '#E24B4A' : pct >= 70 ? '#BA7517' : '#1D9E75';
+      return `
+        <div class="budget-row">
+          <div class="budget-label">${CAT_ICONS[cat]} ${cat}</div>
+          <div class="budget-bar-wrap">
+            <div class="budget-bar" style="width:${pct}%; background:${color}"></div>
+          </div>
+          <div class="budget-pct">${pct}%</div>
+        </div>`;
+    }).join('');
+
+    document.getElementById('budget-bars').innerHTML = html;
+  }
+
+
+  /* ─────────────────────────────────────────────
+     MONTHLY SUMMARY (last 5 months)
+  ───────────────────────────────────────────── */
+  function renderMonthly() {
+    const now = new Date();
+
+    const months = [];
+    for (let i = 4; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      months.push({ label: d.toLocaleString('default', { month: 'short' }), month: d.getMonth(), year: d.getFullYear() });
+    }
+
+    const html = months.map(m => {
+      const txns = transactions.filter(t => {
+        const d = new Date(t.date);
+        return d.getMonth() === m.month && d.getFullYear() === m.year;
+      });
+      const inc = txns.filter(t => t.type === 'income' ).reduce((s, t) => s + t.amount, 0);
+      const exp = txns.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+      const net = inc - exp;
+      return `
+        <div class="month-card">
+          <div class="m-label">${m.label}</div>
+          <div class="m-val" style="color:${net >= 0 ? '#1D9E75' : '#D85A30'}">${fmt(net)}</div>
+          <div class="m-sub">↑${fmt(inc)} ↓${fmt(exp)}</div>
+        </div>`;
+    }).join('');
+
+    document.getElementById('monthly-summary').innerHTML = html;
+  }
+
+
+  /* ─────────────────────────────────────────────
+     TRANSACTION LIST
+  ───────────────────────────────────────────── */
+  function renderTransactions() {
+    const list = transactions.slice(0, 20);
+
+    if (list.length === 0) {
+      document.getElementById('txn-list').innerHTML =
+        '<div class="empty">No transactions yet. Add your first one!</div>';
+      return;
+    }
+
+    const html = list.map(t => {
+      const d       = new Date(t.date);
+      const dateStr = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+      const bg      = t.type === 'income' ? '#E1F5EE' : '#FAECE7';
+      return `
+        <div class="txn-item">
+          <div class="txn-icon" style="background:${bg}">${CAT_ICONS[t.cat] || '📦'}</div>
+          <div class="txn-info">
+            <div class="txn-name">${t.desc}</div>
+            <div class="txn-cat">${t.cat} · ${dateStr}</div>
+          </div>
+          <div class="txn-amt" style="color:${t.type === 'income' ? '#1D9E75' : '#D85A30'}">
+            ${t.type === 'income' ? '+' : '-'}${fmt(t.amount)}
+          </div>
+          <button class="txn-del" onclick="deleteTransaction(${t.id})" aria-label="Delete">✕</button>
+        </div>`;
+    }).join('');
+
+    document.getElementById('txn-list').innerHTML = html;
+  }
+
+
+  /* ─────────────────────────────────────────────
+     INIT
+  ───────────────────────────────────────────── */
+  setType('income');
+  render();
+
+</script>
+</body>
+</html>
